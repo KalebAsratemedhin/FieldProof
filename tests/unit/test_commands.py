@@ -52,15 +52,15 @@ def test_plain_messages_ignored_until_registered():
 def test_job_commands():
     assert route(msg("/newjob JOB-1042 Meter install, 12 Elm St"), True, BOT) == (
         "newjob",
-        {"code": "JOB-1042", "title": "Meter install, 12 Elm St"},
+        {"job_type": None, "code": "JOB-1042", "title": "Meter install, 12 Elm St"},
     )
-    assert route(msg("/newjob Fix the pump"), True, BOT) == (
+    assert route(msg("/newjob Leaking pipe"), True, BOT) == (
         "newjob",
-        {"code": None, "title": "Fix the pump"},
+        {"job_type": None, "code": None, "title": "Leaking pipe"},
     )
     assert route(msg("/cancel job-7"), True, BOT) == ("cancel", {"code": "JOB-7"})
     assert route(msg("/release"), True, BOT) == ("release", {"code": None})
-    assert route(msg("/jobs"), True, BOT) == ("jobs", {})
+    assert route(msg("/jobs"), True, BOT) == ("jobs", {"all": False})
 
 
 def test_job_commands_need_registration():
@@ -119,3 +119,40 @@ def test_ops_review_buttons_route_without_registration():
 def test_setops_and_reset():
     assert route(msg("/setops"), False, BOT) == ("setops", {})
     assert route(msg("/reset job-1042"), True, BOT) == ("reset", {"code": "JOB-1042"})
+
+
+def test_newjob_type_word_picks_the_type():
+    def args(text):
+        return route(msg(text), True, BOT)[1]
+
+    assert args("/newjob repair JOB-2001 Leak at 5 Oak Ave") == {
+        "job_type": "repair",
+        "code": "JOB-2001",
+        "title": "Leak at 5 Oak Ave",
+    }
+    assert args("/newjob Inspection Plant room B") == {
+        "job_type": "site_inspection",
+        "code": None,
+        "title": "Plant room B",
+    }
+    assert args("/newjob install") == {"job_type": "meter_install", "code": None, "title": ""}
+    assert args("/newjob Fix the pump")["job_type"] == "repair"  # aliases count too
+    assert args("/newjob") == {"job_type": None, "code": None, "title": ""}
+
+
+def test_job_type_picker_buttons():
+    cb = {"update_id": 1, "kind": "callback", "chat_type": "supergroup", "data": "nj:repair:12345"}
+    assert route(cb, True, BOT) == ("cb_newjob", {"job_type": "repair", "picker": "12345"})
+    assert route({**cb, "data": "nj:x:12345"}, True, BOT) == ("cb_newjob", {"job_type": None, "picker": "12345"})
+    assert route(cb, False, BOT) == ("callback_ignore", {})  # unregistered group
+    assert route({**cb, "data": "nj:repair:abc"}, True, BOT) == ("callback_ignore", {})
+
+
+def test_jobs_all():
+    assert route(msg("/jobs all"), True, BOT) == ("jobs", {"all": True})
+
+
+def test_claim_command():
+    assert route(msg("/claim job-1042"), True, BOT) == ("claim", {"code": "JOB-1042"})
+    assert route(msg("/claim"), True, BOT) == ("claim", {"code": None})
+    assert route(msg("/claim JOB-1"), False, BOT) == ("reply", {"text": texts.NOT_REGISTERED})

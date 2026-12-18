@@ -3,8 +3,10 @@
 HELP_GROUP = """🤖 FieldProof verifies job photos and signed documents.
 
 Jobs:
-/newjob JOB-1042 Meter install, 12 Elm St: post a job card (admins)
-/jobs: list open and active jobs
+/newjob [type] [JOB-1042] [title]: post a job (admins)
+   types: install, inspection, repair (or leave out to pick)
+/jobs: jobs in progress and open; /jobs all includes finished ones
+/claim JOB-1042: take a job (same as its ✋ Claim button)
 /release: give back the job you claimed
 /cancel JOB-1042: cancel a job (admins or its creator)
 /reset JOB-1042: put a stuck job back to open (admins)
@@ -35,9 +37,12 @@ NO_ACTIVE_JOB = "You haven't claimed a job. Tap ✋ Claim on a job card first, t
 NO_JOBS = "No open or active jobs. An admin can post one with /newjob."
 JOB_EXISTS = "A job with that code already exists in this group."
 JOB_NOT_FOUND = "No job with that code in this group."
-NEWJOB_USAGE = "Usage: /newjob JOB-1042 Meter install, 12 Elm St"
+NEWJOB_USAGE = "Usage: /newjob [install|inspection|repair] [JOB-1042] [title]"
 OPS_SET = (
     "✅ This chat is now the FieldProof ops chat. Verified jobs and review requests from every "
     "registered group will be posted here."
 )
 OPS_NOT_SET = "⚠️ No ops chat configured. An admin should send /setops in the ops group."
+PICK_JOB_TYPE = "What kind of job is this?"
+CLAIM_WHICH = "Which job? /claim JOB-1042\nOpen now: {codes}"
+NO_OPEN_JOBS = "There are no open jobs to claim right now."

@@ -2,6 +2,9 @@
 
 Adding a workflow means adding an entry here; no code changes elsewhere.
 
+`aliases` are what a manager types after /newjob to pick the type. `subject` (optional) is what
+the vision model is told the photo should show, when the label alone is too terse.
+
 `hints` tell the vision model what each field looks like. Field patterns are checked after
 normalization (see core/rules.py). A cross-check compares a field of the current step with
 `job.code` or with `<earlier_step_key>.<field>`.
@@ -10,6 +13,8 @@ normalization (see core/rules.py). A cross-check compares a field of the current
 METER_INSTALL = {
     "key": "meter_install",
     "name": "Meter installation",
+    "short": "Install",
+    "aliases": ["install", "meter", "installation"],
     "steps": [
         {
             "key": "serial_plate",
@@ -53,7 +58,74 @@ METER_INSTALL = {
     ],
 }
 
-JOB_TYPES = {jt["key"]: jt for jt in [METER_INSTALL]}
+SITE_INSPECTION = {
+    "key": "site_inspection",
+    "name": "Site inspection",
+    "short": "Inspection",
+    "aliases": ["inspection", "inspect", "survey"],
+    "steps": [
+        {
+            "key": "site_overview",
+            "label": "Site overview",
+            "subject": "a wide view of a work site, building, plant room or equipment area",
+            "prompt": "Send a wide photo showing the whole site or equipment area.",
+            "fields": {},
+        },
+        {
+            "key": "asset_tag",
+            "label": "Equipment asset tag",
+            "prompt": "Send a close-up of the equipment's asset tag.",
+            "fields": {"asset_id": r"AST-\d{3,8}"},
+            "hints": {"asset_id": "the asset number on the tag or label, like AST-12345"},
+        },
+        {
+            "key": "checklist",
+            "label": "Signed inspection checklist",
+            "prompt": "Send a photo of the completed inspection checklist, signed.",
+            "fields": {"job_no": r"[A-Z0-9][A-Z0-9-]{1,31}", "asset_id": r"AST-\d{3,8}"},
+            "hints": {
+                "job_no": "the job number written on the checklist, like JOB-1042",
+                "asset_id": "the asset number written on the checklist, like AST-12345",
+            },
+            "require_signature": True,
+            "cross_checks": [("job_no", "job.code"), ("asset_id", "asset_tag.asset_id")],
+        },
+    ],
+}
+
+REPAIR = {
+    "key": "repair",
+    "name": "Repair visit",
+    "short": "Repair",
+    "aliases": ["repair", "fix", "maintenance"],
+    "steps": [
+        {
+            "key": "before",
+            "label": "Fault, before repair",
+            "subject": "damaged, broken, leaking or faulty equipment or fittings, before repair",
+            "prompt": "Send a photo of the fault before you start.",
+            "fields": {},
+        },
+        {
+            "key": "after",
+            "label": "Repaired, after",
+            "subject": "equipment or fittings after a repair, in working order",
+            "prompt": "Send a photo of the same spot after the repair.",
+            "fields": {},
+        },
+        {
+            "key": "job_sheet",
+            "label": "Signed job sheet",
+            "prompt": "Send a photo of the job sheet, signed by the customer.",
+            "fields": {"job_no": r"[A-Z0-9][A-Z0-9-]{1,31}"},
+            "hints": {"job_no": "the job number written on the sheet, like JOB-1042"},
+            "require_signature": True,
+            "cross_checks": [("job_no", "job.code")],
+        },
+    ],
+}
+
+JOB_TYPES = {jt["key"]: jt for jt in [METER_INSTALL, SITE_INSPECTION, REPAIR]}
 DEFAULT_JOB_TYPE = "meter_install"
 
 FIELD_LABELS = {
@@ -61,8 +133,18 @@ FIELD_LABELS = {
     "meter_id": "meter ID",
     "reading": "meter reading",
     "job_no": "job number",
+    "asset_id": "asset number",
 }
 
 
 def get(key: str) -> dict:
     return JOB_TYPES[key]
+
+
+def find(word: str) -> str | None:
+    """Resolve what a manager typed ('repair', 'Inspection', 'site_inspection') to a type key."""
+    w = (word or "").strip().lower()
+    for key, jt in JOB_TYPES.items():
+        if w == key or w in jt.get("aliases", []):
+            return key
+    return None

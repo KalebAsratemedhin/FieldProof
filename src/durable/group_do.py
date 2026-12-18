@@ -737,14 +737,73 @@ class GroupDO(DurableObject):
         if not await self._is_manager(turn):
             self._send(turn, texts.ADMINS_ONLY, reply_to=u.get("message_id"))
             return
-        code = data.get("code") or self._next_job_code()
-        if self._load(code):
+        if data.get("code") and self._load(data["code"]):
             self._send(turn, texts.JOB_EXISTS, reply_to=u.get("message_id"))
             return
-        job, effects = jobs.create(
-            code, job_types.DEFAULT_JOB_TYPE, data.get("title", ""), u.get("user_id"), display_name(u)
+        job_type = data.get("job_type")
+        if not job_type and len(job_types.JOB_TYPES) == 1:
+            job_type = job_types.DEFAULT_JOB_TYPE
+        if job_type:
+            self._create_job(turn, job_type, data.get("code"), data.get("title", ""), u.get("user_id"), display_name(u))
+            return
+        # No type given: ask with buttons. The request waits in kv until someone picks.
+        picker = str(u["update_id"])
+        self._set(
+            f"picker:{picker}",
+            {"code": data.get("code"), "title": data.get("title", ""), "by": u.get("user_id"), "name": display_name(u)},
         )
+        rows = [
+            [{"text": f"{jt['name']} ({len(jt['steps'])} photos)", "callback_data": f"nj:{key}:{picker}"}]
+            for key, jt in job_types.JOB_TYPES.items()
+        ]
+        rows.append([{"text": "✖️ Cancel", "callback_data": f"nj:x:{picker}"}])
+        what = " · ".join(x for x in (data.get("code"), data.get("title")) if x)
+        self._send(
+            turn, texts.PICK_JOB_TYPE + (f"\n{what}" if what else ""), reply_to=u.get("message_id"), buttons=rows
+        )
+
+    def _create_job(self, turn, job_type, code, title, user_id, user_name) -> jobs.Job | None:
+        code = code or self._next_job_code()
+        if self._load(code):
+            self._send(turn, texts.JOB_EXISTS, reply_to=turn.u.get("message_id"))
+            return None
+        job, effects = jobs.create(code, job_type, title, user_id, user_name)
         self._apply(turn, job, effects)
+        return job
+
+    async def _do_cb_newjob(self, turn, data):
+        u = turn.u
+        key = f"picker:{data['picker']}"
+        pending = self._get(key)
+        if not pending:
+            self._answer_callback(turn, "This was already handled.")
+            return
+        if u.get("user_id") != pending["by"]:
+            self._answer_callback(turn, f"Only {pending['name']} can choose here.", alert=True)
+            return
+        self.sql.exec("DELETE FROM kv WHERE k = ?", key)
+        if data["job_type"] is None:
+            self._answer_callback(turn, "Cancelled")
+            self._edit_picker(turn, "✖️ New job cancelled.")
+            return
+        if data["job_type"] not in job_types.JOB_TYPES:
+            self._answer_callback(turn, "That job type no longer exists.", alert=True)
+            return
+        job = self._create_job(
+            turn, data["job_type"], pending["code"], pending["title"], pending["by"], pending["name"]
+        )
+        if job:
+            self._answer_callback(turn, f"Created {job.code}")
+            self._edit_picker(turn, f"📝 {job.code} · {job_types.get(job.job_type)['name']}")
+        else:
+            self._answer_callback(turn)
+            self._edit_picker(turn, "✖️ That job number is already taken.")
+
+    def _edit_picker(self, turn, text: str) -> None:
+        """Replace the picker's text; leaving out reply_markup removes its buttons."""
+        if turn.u.get("message_id"):
+            body = {"chat_id": turn.u["chat_id"], "message_id": turn.u["message_id"], "text": text}
+            self.outbox.add(turn.key(), turn.u["chat_id"], "editMessageText", body)
 
     def _next_job_code(self) -> str:
         n = int(self._get("job_seq", JOB_SEQ_START - 1))
@@ -756,19 +815,12 @@ class GroupDO(DurableObject):
                 return code
 
     async def _do_jobs(self, turn, data):
-        rows = self._rows(
-            f"SELECT data FROM jobs WHERE status NOT IN {_sql_in(jobs.FINAL)} ORDER BY updated DESC LIMIT 30"
-        )
-        if not rows:
-            self._send(turn, texts.NO_JOBS, reply_to=turn.u.get("message_id"))
-            return
-        lines = ["📋 Jobs in this group:"]
-        for r in rows:
-            j = jobs.Job.from_dict(json.loads(r["data"]))
-            who = f" · {j.claimed_by_name}" if j.claimed_by_name and j.status in jobs.ACTIVE else ""
-            step = f" (step {j.step + 1}/{len(j.steps)})" if j.status in jobs.ACTIVE else ""
-            lines.append(f"• {j.code} {j.title[:40]}: {j.status.replace('_', ' ')}{step}{who}")
-        self._send(turn, "\n".join(lines), reply_to=turn.u.get("message_id"))
+        include_done = bool(data.get("all"))
+        where = "" if include_done else f"WHERE status NOT IN {_sql_in(jobs.FINAL)}"
+        rows = self._rows(f"SELECT data FROM jobs {where} ORDER BY updated DESC LIMIT 60")
+        listed = [jobs.Job.from_dict(json.loads(r["data"])) for r in rows]
+        text = jobs.render_job_list(listed, include_done)
+        self._send(turn, text or texts.NO_JOBS, reply_to=turn.u.get("message_id"))
 
     async def _do_cancel(self, turn, data):
         u = turn.u
@@ -828,6 +880,31 @@ class GroupDO(DurableObject):
             self._answer_callback(turn, str(e), alert=True)
             return
         self._answer_callback(turn, f"You claimed {job.code}. Send step 1 photo.")
+        self._apply(turn, job, effects)
+
+    async def _do_claim(self, turn, data):
+        """/claim JOB-1042, the typed twin of the Claim button. With no code: the only open job, if there is one."""
+        u = turn.u
+        code = data.get("code")
+        if not code:
+            open_codes = [r["code"] for r in self._rows("SELECT code FROM jobs WHERE status = ? LIMIT 6", jobs.OPEN)]
+            if len(open_codes) != 1:
+                text = texts.CLAIM_WHICH.format(codes=", ".join(open_codes[:5])) if open_codes else texts.NO_OPEN_JOBS
+                self._send(turn, text, reply_to=u.get("message_id"))
+                return
+            code = open_codes[0]
+        job = self._load(code)
+        if not job:
+            self._send(turn, texts.JOB_NOT_FOUND, reply_to=u.get("message_id"))
+            return
+        other = self._active_job_of(u.get("user_id"))
+        try:
+            job, effects = jobs.claim(
+                job, u.get("user_id"), display_name(u), other is not None and other.code != job.code
+            )
+        except jobs.Rejected as e:
+            self._send(turn, str(e), reply_to=u.get("message_id"))
+            return
         self._apply(turn, job, effects)
 
     async def _do_cb_release(self, turn, data):

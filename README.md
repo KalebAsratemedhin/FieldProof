@@ -65,10 +65,10 @@ Telegram ──POST──▶ Worker  /telegram/webhook                          
 | `src/telegram/` | Update parsing (pure) and Bot API calls |
 | `src/infra/`, `src/obs/` | fetch, D1, env helpers; JSON logging |
 | `migrations/` | D1 schema |
-| `tests/unit/` | 114 tests, incl. real Gemini responses replayed through the rules (`tests/fixtures/gemini/`) |
+| `tests/unit/` | 126 tests, incl. real Gemini responses replayed through the rules (`tests/fixtures/gemini/`) |
 | `scripts/` | `bootstrap.sh`, `smoke.sh`, `e2e_job.sh`, `set_webhook.py`, fixture tools |
 
-Adding a job type is data, not code: add an entry to `src/core/job_types.py` (steps, fields with regexes, signature or stamp requirements, cross-checks).
+Three job types ship as examples: **Meter installation** (serial plate → meter → signed and stamped form), **Site inspection** (overview → asset tag → signed checklist) and **Repair visit** (before → after → signed job sheet). Every photo is also checked for showing what was asked for, so a photo of the wrong thing is rejected. Adding a job type is data, not code: add an entry to `src/core/job_types.py` (steps, fields with regexes, signature or stamp requirements, cross-checks, aliases).
 
 ## Setup
 
@@ -91,7 +91,7 @@ Then in Telegram: add the bot to a work group and send `/register` (as a group a
 make test                # unit tests, no Cloudflare needed
 make lint                # ruff
 make dev                 # local worker on :8787 with the fake verifier (VERIFIER=gemini for real calls)
-make e2e                 # 22-step job flow through the webhook, against `make dev` only
+make e2e                 # 29-step job flow through the webhook, against `make dev` only
 make smoke URL=https://… # 9 checks against a deployment: health, auth, secret, dedup storm
 make deploy
 make logs                # live JSON logs
@@ -101,7 +101,7 @@ make logs                # live JSON logs
 
 | Where | Command |
 |---|---|
-| Work group | `/newjob [JOB-ID] [title]`, `/jobs`, `/release`, `/cancel JOB-ID`, `/reset JOB-ID` (admins), `/register`, `/unregister`, `/status`, `/ping`, `/help` |
+| Work group | `/claim JOB-ID` (or the Claim button), `/newjob [install\|inspection\|repair] [JOB-ID] [title]` (no type → pick with buttons), `/jobs` (`/jobs all` incl. finished), `/release`, `/cancel JOB-ID`, `/reset JOB-ID` (admins), `/register`, `/unregister`, `/status`, `/ping`, `/help` |
 | Ops group | `/setops` once; after that, Approve/Reject buttons on review cards |
 
 ### Configuration (`wrangler.toml` `[vars]`)

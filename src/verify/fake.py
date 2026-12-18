@@ -3,6 +3,7 @@
 With no caption every photo passes, and the values it "reads" are derived from the job code, so
 cross-checks between steps line up. Caption words steer failures for demos and tests:
     blurry          -> legible = false
+    wrong           -> the photo doesn't show what the step asked for
     nosign          -> signature missing
     nostamp         -> stamp missing
     lowconf         -> confidence 0.3
@@ -23,6 +24,7 @@ def expected_fields(job_code: str) -> dict:
         "meter_id": f"MTR-{_num(job_code, 'meter', 5)}",
         "reading": f"{_num(job_code, 'reading', 4)}.{_num(job_code, 'dec', 1)}",
         "job_no": job_code,
+        "asset_id": f"AST-{_num(job_code, 'asset', 5)}",
     }
 
 
@@ -37,6 +39,7 @@ def verify(step: dict, job_code: str, caption: str | None) -> dict:
                 fields[k.lower()] = v
     return {
         "fields": fields,
+        "shows_subject": "wrong" not in words,
         "legible": "blurry" not in words,
         "signature_present": "nosign" not in words,
         "stamp_present": "nostamp" not in words,

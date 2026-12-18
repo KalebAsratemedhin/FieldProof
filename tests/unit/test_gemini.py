@@ -60,3 +60,20 @@ def test_daily_quota_is_not_retried_but_per_minute_is():
     minute = GeminiError("gemini 429: Quota exceeded ... requests per minute", 429)
     assert daily.daily_quota and not daily.retryable
     assert minute.retryable and not minute.daily_quota
+
+
+def test_photo_only_steps_have_no_fields_in_the_schema():
+    before = job_types.get("repair")["steps"][0]
+    schema = gemini.schema_for(before)
+    assert "fields" not in schema["properties"] and "fields" not in schema["required"]
+    assert "shows_subject" in schema["required"]
+    prompt = gemini.prompt_for(before)
+    assert "damaged, broken, leaking" in prompt and "only needs a clear photo" in prompt
+
+
+def test_every_job_type_builds_a_valid_request():
+    for jt in job_types.JOB_TYPES.values():
+        for step in jt["steps"]:
+            schema = gemini.build_request(b"x", "image/jpeg", step)["generationConfig"]["responseSchema"]
+            assert set(schema["required"]) == set(schema["propertyOrdering"]) <= set(schema["properties"])
+            assert all(p.get("properties") != {} for p in schema["properties"].values())

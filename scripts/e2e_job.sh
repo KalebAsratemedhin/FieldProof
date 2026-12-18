@@ -45,7 +45,7 @@ out=$(curl -s -H "$A" "$B/admin/groups/$CHAT");          check "admin registers 
 text $ALICE "/newjob JOB-9999 nope" >/dev/null
 out=$(curl -s -H "$A" "$B/admin/jobs/$CHAT/JOB-9999");   check "non-admin can't create job"  '[[ $out == *"\"job\": null"* ]]'
 
-text $ADMIN "/newjob $CODE Meter install, 12 Elm St" >/dev/null
+text $ADMIN "/newjob install $CODE Meter install, 12 Elm St" >/dev/null
 out=$(job);                                               check "job created, open"           '[[ $out == *"\"status\": \"open\""* ]]'
 
 photo $ALICE >/dev/null
@@ -77,7 +77,7 @@ photo $ALICE >/dev/null
 settle; out=$(job);                                               check "good form -> verified"       '[[ $out == *"\"status\": \"verified\""* || $out == *forwarded* ]]'
 check "audit trail recorded" '[[ $out == *job_created* && $out == *job_claimed* && $out == *step_failed* && $out == *job_verified* ]]'
 
-text $ADMIN "/newjob JOB-5000 second" >/dev/null
+text $ADMIN "/newjob install JOB-5000 second" >/dev/null
 tap $ALICE "claim:JOB-5000" >/dev/null
 for _ in 1 2 3; do photo $ALICE "blurry" >/dev/null; settle JOB-5000; done
 out=$(curl -s -H "$A" "$B/admin/jobs/$CHAT/JOB-5000");   check "3 failures -> needs review"  '[[ $out == *needs_review* ]]'
@@ -93,12 +93,31 @@ out=$(curl -s -H "$A" "$B/admin/jobs/$CHAT/JOB-5000");   check "ops reject -> re
 text $ADMIN "/reset JOB-5000" >/dev/null
 out=$(curl -s -H "$A" "$B/admin/jobs/$CHAT/JOB-5000");   check "admin reset -> open"         '[[ $out == *"\"status\": \"open\""* && $out == *job_reset* ]]'
 
-text $ADMIN "/newjob JOB-6000 third" >/dev/null
+text $ADMIN "/newjob install JOB-6000 third" >/dev/null
 tap $BOB "claim:JOB-6000" >/dev/null
 tap $BOB "release:JOB-6000" >/dev/null
 out=$(curl -s -H "$A" "$B/admin/jobs/$CHAT/JOB-6000");   check "claim + release -> open"     '[[ $out == *"\"status\": \"open\""* && $out == *"\"claimed_by\": null"* ]]'
 text $ADMIN "/cancel JOB-6000" >/dev/null
 out=$(curl -s -H "$A" "$B/admin/jobs/$CHAT/JOB-6000");   check "admin cancels"               '[[ $out == *cancelled* ]]'
+
+# Typed claim
+text $ADMIN "/newjob install JOB-8000 typed claim" >/dev/null
+text $BOB "/claim job-8000" >/dev/null
+out=$(job JOB-8000);                                      check "/claim JOB-ID claims it"     '[[ $out == *in_progress* && $out == *"\"claimed_by\": '"$BOB"'"* ]]'
+text $ALICE "/claim JOB-8000" >/dev/null
+out=$(job JOB-8000);                                      check "/claim can't steal it"       '[[ $out == *"\"claimed_by\": '"$BOB"'"* ]]'
+
+# Job type picker: /newjob with no type asks with buttons; only the asker can pick.
+text $ADMIN "/newjob JOB-7000 Leak at 5 Oak Ave" >/dev/null; PICKER=$ID
+out=$(job JOB-7000);                                      check "no type -> picker, no job yet" '[[ $out == *"\"job\": null"* ]]'
+tap $BOB "nj:repair:$PICKER" >/dev/null
+out=$(job JOB-7000);                                      check "only the asker can pick"     '[[ $out == *"\"job\": null"* ]]'
+tap $ADMIN "nj:repair:$PICKER" >/dev/null
+out=$(job JOB-7000);                                      check "pick repair -> job created"  '[[ $out == *"\"job_type\": \"repair\""* && $out == *"Leak at 5 Oak Ave"* ]]'
+tap $ADMIN "nj:site_inspection:$PICKER" >/dev/null
+out=$(job JOB-7000);                                      check "second tap does nothing"     '[[ $out == *"\"job_type\": \"repair\""* ]]'
+text $ADMIN "/newjob inspection JOB-7001" >/dev/null
+out=$(job JOB-7001);                                      check "type word skips the picker"  '[[ $out == *site_inspection* ]]'
 
 echo "---- $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

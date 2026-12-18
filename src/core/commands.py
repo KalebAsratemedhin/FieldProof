@@ -7,7 +7,7 @@ separate from the side effects makes every branch unit-testable.
 import re
 from dataclasses import dataclass
 
-from core import texts
+from core import job_types, texts
 
 GROUP_TYPES = {"group", "supergroup"}
 ADMIN_STATUSES = {"creator", "administrator"}
@@ -39,7 +39,7 @@ def parse_command(text: str | None, bot_username: str) -> Command | None:
     return Command(name.lower(), args.strip())
 
 
-JOB_COMMANDS = {"newjob", "jobs", "cancel", "release", "reset"}
+JOB_COMMANDS = {"newjob", "jobs", "claim", "cancel", "release", "reset"}
 SETUP_COMMANDS = {"register", "unregister", "status", "setops"}
 GROUP_COMMANDS = SETUP_COMMANDS | JOB_COMMANDS
 JOB_CODE_RE = re.compile(r"[A-Z]{2,10}-\d{2,10}")
@@ -67,6 +67,11 @@ def route(u: dict, registered: bool, bot_username: str, echo: bool = False) -> t
             if len(parts) == 4 and parts[1] in ("a", "r") and parts[2].lstrip("-").isdigit():
                 return "cb_review", {"approve": parts[1] == "a", "chat_id": int(parts[2]), "code": parts[3]}
             return "callback_ignore", {}
+        if (u.get("data") or "").startswith("nj:"):  # job type picker: nj:<type key | x>:<picker id>
+            parts = u["data"].split(":")
+            if registered and len(parts) == 3 and parts[2].isdigit():
+                return "cb_newjob", {"job_type": None if parts[1] == "x" else parts[1], "picker": parts[2]}
+            return "callback_ignore", {}
         action, _, code = (u.get("data") or "").partition(":")
         if not registered or action not in ("claim", "release") or not code:
             return "callback_ignore", {}
@@ -88,9 +93,11 @@ def route(u: dict, registered: bool, bot_username: str, echo: bool = False) -> t
             return "reply", {"text": texts.NOT_REGISTERED}
         if cmd.name == "newjob":
             return "newjob", parse_newjob_args(cmd.args)
-        if cmd.name in ("cancel", "release", "reset"):
+        if cmd.name in ("claim", "cancel", "release", "reset"):
             code = cmd.args.split()[0].upper() if cmd.args else None
             return cmd.name, {"code": code}
+        if cmd.name == "jobs":
+            return "jobs", {"all": cmd.args.strip().lower() in ("all", "done", "history")}
         return cmd.name, {}
 
     if not is_group:
@@ -105,11 +112,18 @@ def route(u: dict, registered: bool, bot_username: str, echo: bool = False) -> t
 
 
 def parse_newjob_args(args: str) -> dict:
-    """'/newjob JOB-1042 Meter install, 12 Elm St' -> code + title. The code is optional."""
-    first, _, rest = args.strip().partition(" ")
+    """'/newjob [type] [JOB-1042] [title]'. Every part is optional:
+    '/newjob repair JOB-2001 Leak at 5 Oak Ave' -> job_type repair, code JOB-2001, title.
+    With no type the bot asks with buttons (if there's more than one type)."""
+    rest = args.strip()
+    job_type = None
+    first, _, tail = rest.partition(" ")
+    if first and (found := job_types.find(first)):
+        job_type, rest = found, tail.strip()
+    first, _, tail = rest.partition(" ")
     if first and JOB_CODE_RE.fullmatch(first.upper()):
-        return {"code": first.upper(), "title": rest.strip()}
-    return {"code": None, "title": args.strip()}
+        return {"job_type": job_type, "code": first.upper(), "title": tail.strip()}
+    return {"job_type": job_type, "code": None, "title": rest}
 
 
 def can_manage_group(member_status: str, user_id: int | None, bot_admin_ids: set[int]) -> bool:

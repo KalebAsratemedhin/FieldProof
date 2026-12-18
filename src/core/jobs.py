@@ -475,3 +475,50 @@ def ops_review_buttons(job: Job, source_chat_id: int) -> list:
             {"text": "❌ Reject", "callback_data": f"rv:r:{source_chat_id}:{job.code}"},
         ]
     ]
+
+
+# ---------------------------------------------------------------------------- job list
+
+_LIST_GROUPS = [
+    (NEEDS_REVIEW, "🕵️ Waiting for review"),
+    (VERIFYING, "🔎 Checking a photo"),
+    (IN_PROGRESS, "🔧 In progress"),
+    (OPEN, "🟢 Open, ready to claim"),
+    (VERIFIED, "✅ Done"),
+    (FORWARDED, "✅ Done"),
+    (CANCELLED, "✖️ Cancelled"),
+]
+
+
+def render_job_list(all_jobs: list[Job], include_done: bool = False, limit_done: int = 10) -> str:
+    """The /jobs reply: jobs grouped by status, most urgent first. Finished ones only with /jobs all."""
+    active = [j for j in all_jobs if j.status not in FINAL]
+    done = [j for j in all_jobs if j.status in FINAL][:limit_done] if include_done else []
+    if not active and not done:
+        return ""
+    counts = {}
+    for j in active:
+        counts[j.status] = counts.get(j.status, 0) + 1
+    summary = ", ".join(f"{n} {s.replace('_', ' ')}" for s, n in counts.items()) or "nothing active"
+    lines = [f"📋 Jobs in this group: {summary}"]
+    shown_headers = set()
+    for status, header in _LIST_GROUPS:
+        group = [j for j in active + done if j.status == status]
+        if not group:
+            continue
+        if header not in shown_headers:
+            lines += ["", header]
+            shown_headers.add(header)
+        for j in group:
+            jt = job_types.get(j.job_type)
+            line = f"• {j.code} · {jt.get('short', jt['name'])}"
+            if j.title:
+                line += f" · {j.title[:40]}"
+            if j.status in ACTIVE or j.status == NEEDS_REVIEW:
+                line += f" · step {min(j.step + 1, len(j.steps))}/{len(j.steps)}"
+            if j.claimed_by_name and j.status != OPEN and j.status != CANCELLED:
+                line += f" · {j.claimed_by_name}"
+            lines.append(line)
+    if not include_done:
+        lines += ["", "/jobs all also shows finished jobs."]
+    return "\n".join(lines)

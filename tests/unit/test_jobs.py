@@ -338,3 +338,60 @@ def test_admin_reset_from_any_state():
     assert (job.status, job.claimed_by, job.step, job.photos) == (jobs.OPEN, None, 0, {})
     with pytest.raises(Rejected, match="already open"):
         jobs.reset(job)
+
+
+# ------------------------------------------------------------------ job types and the job list
+
+
+@pytest.mark.parametrize("job_type", ["site_inspection", "repair"])
+def test_new_job_types_run_end_to_end(job_type):
+    job, _ = jobs.create("JOB-2001", job_type, "Plant room B", ADMIN, "@admin")
+    job = claimed(job)
+    for _ in job.steps:
+        job, effects = submit_and_verify(job)
+    assert job.status == jobs.VERIFIED, job.last_reasons
+    assert set(job.photos) == {s["key"] for s in job.steps}
+
+
+def test_repair_needs_a_signed_sheet_for_this_job():
+    job, _ = jobs.create("JOB-2002", "repair", "", ADMIN, "@admin")
+    job = claimed(job)
+    job, _ = submit_and_verify(job)  # before
+    job, _ = submit_and_verify(job)  # after
+    job, effects = submit_and_verify(job, caption="nosign job_no=JOB-9")
+    assert "No handwritten signature found." in job.last_reasons
+    assert any("doesn't match the job (JOB-2002)" in r for r in job.last_reasons)
+
+
+def test_photo_of_the_wrong_thing_is_rejected():
+    job, _ = jobs.create("JOB-2003", "repair", "", ADMIN, "@admin")
+    job, _ = submit_and_verify(claimed(job), caption="wrong")
+    assert job.last_reasons == ["This doesn't look like a photo of the fault, before repair."]
+
+
+def test_inspection_cross_checks_the_asset_tag():
+    job, _ = jobs.create("JOB-2004", "site_inspection", "", ADMIN, "@admin")
+    job = claimed(job)
+    job, _ = submit_and_verify(job)
+    job, _ = submit_and_verify(job, caption="asset_id=AST-111")
+    job, _ = submit_and_verify(job, caption="asset_id=AST-222")
+    assert job.last_reasons == ["The asset number here (AST-222) doesn't match step 'asset tag' (AST-111)."]
+
+
+def test_job_list_groups_by_urgency_and_hides_finished_by_default():
+    open_job = new_job("JOB-1")
+    working = claimed(new_job("JOB-2"))
+    review, _ = in_review(claimed(new_job("JOB-3")))
+    repair, _ = jobs.create("JOB-4", "repair", "Leak", ADMIN, "@admin")
+    done, _ = jobs.cancel(new_job("JOB-5"), ADMIN, True)
+    everything = [open_job, working, review, repair, done]
+
+    text = jobs.render_job_list(everything)
+    assert text.index("Waiting for review") < text.index("In progress") < text.index("Open, ready")
+    assert "• JOB-3 · Install · 12 Elm St · step 1/3 · @alice" in text
+    assert "• JOB-4 · Repair · Leak" in text
+    assert "JOB-5" not in text and "/jobs all" in text
+    assert "2 open" in text.splitlines()[0]
+
+    assert "JOB-5" in jobs.render_job_list(everything, include_done=True)
+    assert jobs.render_job_list([done]) == ""

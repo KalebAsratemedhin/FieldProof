@@ -42,8 +42,9 @@ def main() -> None:
     )
     print(json.load(urllib.request.urlopen(req)))
     commands = [
-        {"command": "newjob", "description": "Post a job: /newjob JOB-1042 Meter install, 12 Elm St (admins)"},
-        {"command": "jobs", "description": "List open and active jobs"},
+        {"command": "newjob", "description": "Post a job: /newjob [install/inspection/repair] [JOB-ID] [title]"},
+        {"command": "jobs", "description": "Jobs in progress and open (/jobs all: incl. finished)"},
+        {"command": "claim", "description": "Take a job: /claim JOB-1042"},
         {"command": "release", "description": "Give back the job you claimed"},
         {"command": "cancel", "description": "Cancel a job: /cancel JOB-1042"},
         {"command": "reset", "description": "Put a stuck job back to open: /reset JOB-1042 (admins)"},

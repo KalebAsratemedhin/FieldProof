@@ -20,13 +20,13 @@ make lint     # must pass (ruff check + format --check); `make fmt` fixes most o
 make dev      # local worker, fake verifier; then `make smoke` and `make e2e` in another shell
 ```
 
-`make e2e` (22 checks) exercises the whole job flow through the real webhook, DO, queue and outbox with the fake verifier. Run it after touching `group_do.py`, `outbox.py`, `entry.py` or `jobs.py`.
+`make e2e` (29 checks) exercises the whole job flow through the real webhook, DO, queue and outbox with the fake verifier. Run it after touching `group_do.py`, `outbox.py`, `entry.py` or `jobs.py`.
 
 ## Where things go
 
 | Change | Files |
 |---|---|
-| New job type or step | `core/job_types.py` (data only); add fixtures and tests if it has new fields |
+| New job type or step | `core/job_types.py` (data only: give it `short` + `aliases` for `/newjob`); add a `FIELD_LABELS` entry for new fields, and `fake.expected_fields` so the fake verifier can pass it |
 | New validation rule | `core/rules.py` + `tests/unit/test_rules.py` |
 | New command | `core/commands.py` (route) → `GroupDO._do_<action>` → `texts.py` → `scripts/set_webhook.py` (command menu) |
 | New job state or transition | `core/jobs.py` + `tests/unit/test_jobs.py`; update `render_card` / `_STATUS` |

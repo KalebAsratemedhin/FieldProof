@@ -41,6 +41,8 @@ def evaluate(step: dict, verdict: dict, job_code: str, previous: dict) -> tuple[
     `previous` maps earlier step keys to their accepted fields, e.g. {"serial_plate": {"serial": ...}}.
     """
     reasons: list[str] = []
+    if verdict.get("shows_subject") is False:
+        reasons.append(f"This doesn't look like a photo of the {step['label'].lower()}.")
     if not verdict.get("legible", True):
         reasons.append("The photo is too blurry, dark or cropped to read.")
 

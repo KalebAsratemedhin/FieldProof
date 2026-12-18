@@ -15,12 +15,14 @@ if a field is not visible or not readable, return an empty string for it.
 
 This photo should show: {label}.
 
-First judge the image quality, before reading anything:
+First judge the image, before reading anything:
 - image_quality: one sentence on sharpness, focus, lighting and framing.
-- legible: true only if the text is in sharp focus and every character of the fields below is
-  unambiguous. If the photo is blurry, out of focus, dark or cropped, set legible to false and
-  return empty strings for any field you cannot read with certainty. Do not reconstruct blurred
-  text from context or from the examples below.
+- shows_subject: true only if the photo really shows {label}. False if it shows something else,
+  a photo of a screen, or too little of it to tell.
+- legible: true only if the subject is clearly visible and, when fields are listed below, every
+  character of them is in sharp focus and unambiguous. If the photo is blurry, out of focus, dark
+  or cropped, set legible to false and return empty strings for any field you cannot read with
+  certainty. Do not reconstruct blurred text from context or from the examples below.
 
 Then read these fields, copying values character by character:
 {fields}
@@ -53,10 +55,11 @@ class GeminiError(Exception):
 
 def schema_for(step: dict) -> dict:
     names = list(step.get("fields", {}))
-    return {
+    schema = {
         "type": "OBJECT",
         "properties": {
             "image_quality": {"type": "STRING"},
+            "shows_subject": {"type": "BOOLEAN"},
             "legible": {"type": "BOOLEAN"},
             "fields": {
                 "type": "OBJECT",
@@ -73,6 +76,7 @@ def schema_for(step: dict) -> dict:
         },
         "required": [
             "image_quality",
+            "shows_subject",
             "legible",
             "fields",
             "signature_present",
@@ -84,6 +88,7 @@ def schema_for(step: dict) -> dict:
         ],
         "propertyOrdering": [
             "image_quality",
+            "shows_subject",
             "legible",
             "fields",
             "signature_present",
@@ -94,12 +99,18 @@ def schema_for(step: dict) -> dict:
             "issues",
         ],
     }
+    if not names:  # Gemini rejects an OBJECT with no properties: drop "fields" for photo-only steps
+        del schema["properties"]["fields"]
+        schema["required"].remove("fields")
+        schema["propertyOrdering"].remove("fields")
+    return schema
 
 
 def prompt_for(step: dict) -> str:
     hints = step.get("hints", {})
     lines = [f"- {name}: {hints.get(name, name.replace('_', ' '))}" for name in step.get("fields", {})]
-    return BASE_PROMPT.format(label=step["label"].lower(), fields="\n".join(lines) or "- (none)")
+    fields = "\n".join(lines) or "- (none: this step only needs a clear photo of the subject)"
+    return BASE_PROMPT.format(label=step.get("subject") or step["label"].lower(), fields=fields)
 
 
 def build_request(image: bytes, mime_type: str, step: dict) -> dict:
