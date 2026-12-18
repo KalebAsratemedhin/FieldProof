@@ -1,0 +1,63 @@
+name = "fieldproof"
+main = "src/entry.py"
+compatibility_date = "2026-12-18"
+compatibility_flags = ["python_workers"]
+
+[observability]
+enabled = true          # Workers Logs: JSON log lines + per-invocation CPU time
+
+[vars]
+BOT_USERNAME = "fieldproof_bot"
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+VERIFIER = "gemini"     # "fake" = caption-driven test verifier (no API calls)
+ECHO_MODE = "0"         # "1" echoes plain text in registered groups (debugging)
+BOT_ADMIN_IDS = ""      # comma-separated Telegram user ids allowed to /register in any group
+VERSION = "dev"         # overridden by `make deploy` with the git commit
+OPS_CHAT_ID = ""        # optional override; normally set by sending /setops in the ops group
+REMIND_AFTER_MIN = "120"    # remind the claimer after this long without progress
+UNCLAIM_AFTER_MIN = "480"   # then release the job back to open
+VERIFY_TIMEOUT_MIN = "10"   # a photo check that never returns goes to manual review
+
+# Secrets (set with `npx wrangler secret put NAME`, locally in .dev.vars):
+#   BOT_TOKEN, WEBHOOK_SECRET, GEMINI_API_KEY, ADMIN_TOKEN
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fieldproof"
+database_id = "d8c143c1-2f8f-47f5-9847-f1a953f7e45c"
+migrations_dir = "migrations"
+
+[[durable_objects.bindings]]
+name = "GROUP"
+class_name = "GroupDO"
+
+# Durable Object class history. Never edit old entries, only append.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ChatDO"]
+
+[[migrations]]
+tag = "v2"
+deleted_classes = ["ChatDO"]          # Phase 0 prototype
+new_sqlite_classes = ["GroupDO"]
+
+# Photo verification runs off the request path: GroupDO -> queue -> Gemini -> GroupDO.verdict().
+[[queues.producers]]
+binding = "VERIFY"
+queue = "fieldproof-verify"
+
+[[queues.consumers]]
+queue = "fieldproof-verify"
+max_batch_size = 1          # one photo per invocation: independent retries
+max_batch_timeout = 0       # deliver immediately
+max_retries = 5             # code gives up after 4 tries itself; this is the crash backstop
+max_concurrency = 3         # stay under Gemini rate limits
+dead_letter_queue = "fieldproof-verify-dlq"
+
+[[queues.consumers]]
+queue = "fieldproof-verify-dlq"
+max_batch_size = 1
+max_batch_timeout = 0
+
+[triggers]
+crons = []                  # clears the Phase 0 cron; Phase 4 adds the stuck-job sweep

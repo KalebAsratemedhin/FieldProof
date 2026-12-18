@@ -1,0 +1,28 @@
+[project]
+name = "fieldproof"
+version = "0.0.1"
+description = "Telegram photo & document verification bot on Cloudflare Python Workers"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+    "pytest",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.isort]
+known-third-party = ["workers", "js", "pyodide"]
+known-first-party = ["lib"]

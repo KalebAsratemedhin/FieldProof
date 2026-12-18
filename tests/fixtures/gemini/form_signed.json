@@ -1,0 +1,40 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "step": 2,
+  "latency_ms": 2232,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\n  \"image_quality\": \"The image is clear, well-lit, and perfectly framed with all text in sharp focus.\",\n  \"legible\": true,\n  \"fields\": {\n    \"job_no\": \"JOB-1042\",\n    \"serial\": \"SN-88421\",\n    \"meter_id\": \"MTR-55310\"\n  },\n  \"signature_present\": true,\n  \"signature_reason\": \"There is a handwritten signature present on the line provided for the technician.\",\n  \"stamp_present\": true,\n  \"stamp_reason\": \"There is a red circular stamp present on the document indicating approval.\",\n  \"confidence\": 1.0,\n  \"issues\": []\n}",
+              "thoughtSignature": "ErYBCrMBAVjVB3sz7OFcKVNEkV0f9g4eueTSJQeqOgHhJ9oSnzhrOdkC099IABlJ75OYbSmNa+2YhnxNZ27wx4sGMN88MM8k1RHpBrQi33HGzLaHP/bIKxO3YvaWFqiVa/v/aE/UVDDZeRkUTJWwmOAfFOuDV4trap2FR+uSPj4ZFfHmG2adR5JshYav0tHjpidlF9qd3FcpabJYBaxf1s3UzHLAdrkgSFAAL3rPXBnFcM5nHexL7ds="
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 1475,
+      "candidatesTokenCount": 170,
+      "totalTokenCount": 1645,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 373
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1102
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "modelVersion": "gemini-3.1-flash-lite",
+    "responseId": "Y1Yla-iDO8jcxs0PlKLi2Qk"
+  }
+}

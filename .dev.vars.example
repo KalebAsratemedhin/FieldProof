@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local dev. In production set each with: uv run pywrangler secret put NAME
+BOT_TOKEN=123456:replace-with-token-from-BotFather
+WEBHOOK_SECRET=replace-with-random-string
+GEMINI_API_KEY=replace-with-key-from-aistudio.google.com
+ADMIN_TOKEN=replace-with-random-string

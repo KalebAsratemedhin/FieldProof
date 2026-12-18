@@ -1,0 +1,40 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "step": 0,
+  "latency_ms": 1606,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\n  \"image_quality\": \"The image is extremely blurry and out of focus, making the text difficult to read.\",\n  \"legible\": false,\n  \"fields\": {\n    \"serial\": \"\"\n  },\n  \"signature_present\": false,\n  \"signature_reason\": \"No handwritten signature is present on the label.\",\n  \"stamp_present\": false,\n  \"stamp_reason\": \"No inked or embossed stamp is present on the label.\",\n  \"confidence\": 0.2,\n  \"issues\": [\n    \"The image is severely out of focus and blurry.\",\n    \"The text is not legible due to poor image quality.\"\n  ]\n}",
+              "thoughtSignature": "ErcBCrQBAVjVB3sPKeSfAM+Ud2mIOf8qr3L7edvbSIRiostA1yvQJhVHlQHfNb502Dvjh8G0If92V2VuV08f4DOvY3YOwVdfPMJb2H1RzX56ePteM0gHV5NTDBUvOFo4eVY0+I1VZqj/D0UAE/xF879xehxd5clZ3M1P0xRJ5KggvD7S2QkuVjUZWRzLpWqzh2djjmsmoBdE6V7Tiw+ME8xK24Bpi6sBP8oePhrEW4D4fhEhkj6cLq6p"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 1426,
+      "candidatesTokenCount": 151,
+      "totalTokenCount": 1577,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 334
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1092
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "modelVersion": "gemini-3.1-flash-lite",
+    "responseId": "UVYla9GXE83rkdUP8IOBmQs"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "step": 1,
+  "latency_ms": 6470,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\n  \"image_quality\": \"The image is clear, well-lit, and perfectly framed.\",\n  \"legible\": true,\n  \"fields\": {\n    \"meter_id\": \"MTR-55310\",\n    \"reading\": \"04521.7\"\n  },\n  \"signature_present\": false,\n  \"signature_reason\": \"No handwritten signature is present on the meter.\",\n  \"stamp_present\": false,\n  \"stamp_reason\": \"No inked or embossed stamp is present on the meter.\",\n  \"confidence\": 1.0,\n  \"issues\": []\n}",
+              "thoughtSignature": "ErcBCrQBAVjVB3ssKw0xD28mPe9Zy/0q8B5QgalAhOVkR0cGyhFPRWw4WAHoi6FigmQ1xw5O+GiwsqCoiG9uuLviVtu/vJgjjOFkfYS5U9F2fwgutAmGTI5RjVElMKYYFCGLyXSZPmxz2Kfj2nMGxEQ1DciyxTu3QsW6T+0T8Vn5qAOtpfmtFILOLSNwobpDmyJmIm+akLrnbDGRpyZjN/3tvuVVzMcUsEStinL0NarI/B45e+1JsfoV"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 1431,
+      "candidatesTokenCount": 142,
+      "totalTokenCount": 1573,
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1080
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 351
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "modelVersion": "gemini-3.1-flash-lite",
+    "responseId": "WVYla6D2KqC7vdIPrYbEkQk"
+  }
+}

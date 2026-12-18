@@ -1,0 +1,68 @@
+"""Job type definitions: which photos a job needs, what to read from each, and how to cross-check.
+
+Adding a workflow means adding an entry here; no code changes elsewhere.
+
+`hints` tell the vision model what each field looks like. Field patterns are checked after
+normalization (see core/rules.py). A cross-check compares a field of the current step with
+`job.code` or with `<earlier_step_key>.<field>`.
+"""
+
+METER_INSTALL = {
+    "key": "meter_install",
+    "name": "Meter installation",
+    "steps": [
+        {
+            "key": "serial_plate",
+            "label": "Equipment serial plate",
+            "prompt": "Send a clear photo of the equipment serial plate.",
+            "fields": {"serial": r"SN-\d{4,8}"},
+            "hints": {"serial": "the equipment serial number, usually after 'S/N' or 'Serial', like SN-12345"},
+        },
+        {
+            "key": "meter",
+            "label": "Installed meter with reading",
+            "prompt": "Send a photo of the installed meter showing its ID and the reading.",
+            "fields": {"meter_id": r"MTR-\d{4,8}", "reading": r"\d+(\.\d+)?"},
+            "hints": {
+                "meter_id": "the meter's ID printed on the meter, like MTR-12345",
+                "reading": "the number shown on the meter's display, digits and decimal point only",
+            },
+        },
+        {
+            "key": "completion_form",
+            "label": "Signed & stamped completion form",
+            "prompt": "Send a photo of the completion form, signed and stamped.",
+            "fields": {
+                "job_no": r"[A-Z0-9][A-Z0-9-]{1,31}",
+                "serial": r"SN-\d{4,8}",
+                "meter_id": r"MTR-\d{4,8}",
+            },
+            "hints": {
+                "job_no": "the job number written on the form, like JOB-1042",
+                "serial": "the equipment serial number written on the form, like SN-12345",
+                "meter_id": "the meter ID written on the form, like MTR-12345",
+            },
+            "require_signature": True,
+            "require_stamp": True,
+            "cross_checks": [
+                ("job_no", "job.code"),
+                ("serial", "serial_plate.serial"),
+                ("meter_id", "meter.meter_id"),
+            ],
+        },
+    ],
+}
+
+JOB_TYPES = {jt["key"]: jt for jt in [METER_INSTALL]}
+DEFAULT_JOB_TYPE = "meter_install"
+
+FIELD_LABELS = {
+    "serial": "serial number",
+    "meter_id": "meter ID",
+    "reading": "meter reading",
+    "job_no": "job number",
+}
+
+
+def get(key: str) -> dict:
+    return JOB_TYPES[key]

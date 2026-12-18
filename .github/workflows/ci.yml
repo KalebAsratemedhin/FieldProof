@@ -1,0 +1,53 @@
+# Lint + unit tests on every push and PR; on main, also migrate D1, deploy, and smoke-test the live worker.
+# Repository secrets needed for the deploy job:
+#   CLOUDFLARE_API_TOKEN   (template "Edit Cloudflare Workers" + D1 edit)
+#   CLOUDFLARE_ACCOUNT_ID
+#   WORKER_URL             e.g. https://fieldproof.<subdomain>.workers.dev
+#   ADMIN_TOKEN, WEBHOOK_SECRET   same values as the worker's secrets (used by the smoke test)
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false  # never interrupt a deploy halfway
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: make lint
+      - run: make test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_HIDE_BANNER: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: uv sync --locked
+      - run: make deploy
+      - name: Smoke test the live worker
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: bash scripts/smoke.sh "${{ secrets.WORKER_URL }}"

@@ -1,0 +1,40 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "step": 2,
+  "latency_ms": 6894,
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\n  \"image_quality\": \"The image is clear, well-lit, and perfectly framed with all text in sharp focus.\",\n  \"legible\": true,\n  \"fields\": {\n    \"job_no\": \"JOB-1042\",\n    \"serial\": \"SN-88412\",\n    \"meter_id\": \"MTR-55310\"\n  },\n  \"signature_present\": true,\n  \"signature_reason\": \"There is a handwritten signature present on the line provided for the technician.\",\n  \"stamp_present\": true,\n  \"stamp_reason\": \"There is a clear red circular stamp indicating ACME UTILITIES APPROVED.\",\n  \"confidence\": 1.0,\n  \"issues\": []\n}",
+              "thoughtSignature": "ErcBCrQBAVjVB3shmHyD/uY14xfeLBYlcCByoRIPlwdIvd7iWyZZHTXSmrszqcbKnqmu3wAA0ncDMOWbXCxq5JNPE4wFuJkada/e16ouOA9mF4REqjT0u39ABckTnYaLkQXqxYXxu7r+d/L1mZ0DpNaNdFUbIiqf4WYr1/e5NWQSrHVxtLfWUvQscxXyfJtzWwQ7/0qn/Z5MOpOFIiyspwH8xZ9RYxk6dCkHtFtluqDQmMmXp9UGrT22"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 1475,
+      "candidatesTokenCount": 171,
+      "totalTokenCount": 1646,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 373
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1102
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "modelVersion": "gemini-3.1-flash-lite",
+    "responseId": "clYla_XMKYT0xN8PvtPOMA"
+  }
+}
